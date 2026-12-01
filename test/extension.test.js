@@ -201,3 +201,39 @@ test('hover identifies workspace .d.escript methods as extensions but excludes b
   assert(!bundled.contents.some(item=>item.value.includes('Extension')));
  } finally {for(const d of context.subscriptions.toReversed())d.dispose();}
 });
+test('function header hints provide completion and hover information',async()=>{
+ const text=[
+  '// @', '// @Optional: ', '// @Optional: extra', '// @ThrowsError',
+  'function Run(required: chars, extra: chars) {}',
+  'function Caller() { Run("ok"); }',
+  '// @', 'var unrelated = 1;',
+ ].join('\n');
+ const doc=new Document(text),fake=stub(doc),context={subscriptions:[]};
+ const original=Module._load;let extension;
+ try {
+  delete require.cache[require.resolve('../src/extension')];
+  Module._load=function(name,...args){return name==='vscode'?fake.api:original.call(this,name,...args);};
+  extension=require('../src/extension');
+ } finally {Module._load=original;}
+ try {
+  extension.activate(context);await wait();
+  const token={isCancellationRequested:false};
+  const complete=offset=>fake.providers.CompletionItem.provideCompletionItems(doc,doc.positionAt(offset),token);
+  const tags=await complete(text.indexOf('\n'));
+  assert.deepEqual(tags.map(item=>item.label),['@Optional','@ThrowsError']);
+  assert.equal(tags[0].insertText,'@Optional: ');
+  assert.equal(tags[0].command.command,'editor.action.triggerSuggest');
+  assert.equal(tags[0].range.start.character,3);
+  const parameters=await complete(text.indexOf('\n',text.indexOf('@Optional: ')));
+  assert.deepEqual(parameters.map(item=>item.label),['required']);
+  assert(!(await complete(text.lastIndexOf('// @')+4)).some(item=>item.label==='@Optional'));
+  const hover=offset=>fake.providers.Hover.provideHover(doc,doc.positionAt(offset),token);
+  for(const offset of [text.indexOf('Run')+1,text.lastIndexOf('Run')+1]) {
+   const value=(await hover(offset)).contents.map(part=>part.value).join('\n');
+   assert.match(value,/@Optional.*extra/);
+   assert.match(value,/@ThrowsError/);
+  }
+  assert.match((await hover(text.indexOf('@ThrowsError')+1)).contents[0].value,/@ThrowsError/);
+  assert.deepEqual(fake.diagnostics.get(doc.uri.toString()).map(item=>item.code),[95002]);
+ } finally {for(const d of context.subscriptions.toReversed())d.dispose();}
+});

@@ -56,7 +56,27 @@ index 0567712..c8e8d4a 100644
          onPropertyWithInvalidInitializer: checkAndReportErrorForInvalidInitializer,
          onFailedToResolveSymbol,
          onSuccessfullyResolvedSymbol,
-@@ -21725,5 +21730,13 @@ export function createTypeChecker(host: TypeCheckerHost): TypeChecker {
+@@ -16007,6 +16012,9 @@ export function createTypeChecker(host: TypeCheckerHost): TypeChecker {
+             const parameters: Symbol[] = [];
+             let flags = SignatureFlags.None;
+             let minArgumentCount = 0;
++            const siebelOptions = compilerOptions as CompilerOptions & { siebelOptionalParameters?: (node: SignatureDeclaration | JSDocSignature) => ReadonlySet<string> };
++            const siebelOptionalParameters = compilerOptions.siebelEScript && siebelOptions.siebelOptionalParameters?.(declaration);
++            let siebelOptionalCount = 0;
+             let thisParameter: Symbol | undefined;
+             let thisTag: JSDocThisTag | undefined = isInJSFile(declaration) ? getJSDocThisTag(declaration) : undefined;
+             let hasThisParameter = false;
+@@ -16058,5 +16066,9 @@ export function createTypeChecker(host: TypeCheckerHost): TypeChecker {
+                     iife && parameters.length > iife.arguments.length && !type;
+                 if (!isOptionalParameter) {
+                     minArgumentCount = parameters.length;
++                    if (isIdentifier(param.name) && paramSymbol !== thisParameter && siebelOptionalParameters && siebelOptionalParameters.has(param.name.text)) {
++                        siebelOptionalCount++;
++                    }
+                 }
+             }
++            minArgumentCount -= siebelOptionalCount;
+@@ -21725,5 +21737,13 @@ export function createTypeChecker(host: TypeCheckerHost): TypeChecker {
      }
      function getTypeFromTypeReference(node: TypeReferenceNode): Type {
 +        if (compilerOptions.siebelEScript && !getSourceFileOfNode(node).isDeclarationFile && isIdentifier(node.typeName)) {

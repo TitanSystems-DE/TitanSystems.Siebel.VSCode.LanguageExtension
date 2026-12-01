@@ -39,7 +39,7 @@ test('unknown repository identity keeps ordinary completion stable',()=>{
 });
 test('real eScript example and built-in declarations compile without standard libraries', () => {
  const s = new ScriptService('file:///Account.escript',fs.readFileSync(path.join(__dirname,'../examples/Account.escript'),'utf8'));
- assert.deepEqual(s.diagnostics(),[]);
+ assert.deepEqual(s.diagnostics().map(d=>d.code),Array(7).fill(95002));
  assert.equal(s.languageService.getProgram().getSourceFiles().length,3);
  s.dispose();
 });
@@ -155,18 +155,18 @@ test('function header comments assign a local this type', () => {
   const entries=s.completions(offset).entries;
   assert(entries.some(e=>e.name==='InvokeMethod'),directive);
   assert(!entries.some(e=>e.name==='GetBusObject'),directive);
-  assert.deepEqual(s.diagnostics(),[]);
+  assert.deepEqual(s.diagnostics().map(d=>d.code),[95002]);
   s.dispose();
  }
 });
 test('a compatibility default assigns this while an explicit directive takes precedence', () => {
  const compatible=new ScriptService('file:///workspace/Service.escript','function Test() { this.InvokeMethod("Run"); }',{thisType:'Service'});
- assert.deepEqual(compatible.diagnostics(),[]);
+ assert.deepEqual(compatible.diagnostics().map(d=>d.code),[95002]);
  const names=new Set(compatible.completions(compatible.text.indexOf('this.')+5).entries.map(entry=>entry.name));
  assert(names.has('InvokeMethod'));assert(!names.has('GetBusObject'));compatible.dispose();
 
  const explicit=new ScriptService('file:///workspace/Service.escript','// @this: Application\nfunction Test() { this.GetBusObject("Account"); }',{thisType:'Service'});
- assert.deepEqual(explicit.diagnostics(),[]);explicit.dispose();
+ assert.deepEqual(explicit.diagnostics().map(d=>d.code),[95002]);explicit.dispose();
 });
 test('comment-declared this includes top-level members from sibling scripts', () => {
  const helperUri='file:///workspace/Shared.escript';
@@ -280,6 +280,102 @@ test('BusComp and Service InvokeMethod support PropertySet and string argument o
  ].join('\n');
  const {s}=fixture(source);
  assert.deepEqual(s.diagnostics(),[]);
+ s.dispose();
+});
+test('unknown optional parameter names are errors in scripts and shared declarations', () => {
+ for (const [file, declaration] of [
+  ['Main.escript','function Work(valid: chars) {}'],
+  ['Shared.d.escript','declare function Work(valid: chars): chars;'],
+ ]) {
+  const text=['// @Optional: valid','// @Optional: Optional  ',declaration].join('\r\n');
+  const s=new ScriptService('file:///workspace/'+file,text);
+  const diagnostics=s.diagnostics();
+  assert.deepEqual(diagnostics.map(d=>[d.code,d.category,text.slice(d.start,d.start+d.length)]),
+   [[95003,ts.DiagnosticCategory.Error,'Optional']]);
+  assert.equal(diagnostics[0].start,text.indexOf('Optional  '));
+  s.update(text.replace('Optional  ','valid  '));
+  assert.deepEqual(s.diagnostics(),[]);
+  s.dispose();
+ }
+});
+test('arity warnings respect named optional parameters across scripts and still check argument types', () => {
+ const {s}=fixture([
+  'Work(1);', 'Work(1, 2);', 'Work(1, 2, 3);', 'Work(1, 2, 3, 4);',
+  'Work(1, 2, 3, 4, 5);', 'Work("wrong", 2);', 'Plain(1);',
+ ].join('\n'), [{uri:'file:///workspace/Helpers.escript',text:[
+  '// @Optional: b', '// @Optional: d', '// @Optional: typo',
+  'function Work(a:float, b:float, c:float, d:float) {}',
+  'function Plain(a:float, b:float) {}',
+ ].join('\r\n')}]);
+ const diagnostics=s.diagnostics();
+ assert.deepEqual(diagnostics.map(d=>[d.code,d.category]),[
+  [2554,ts.DiagnosticCategory.Warning], [2554,ts.DiagnosticCategory.Warning],
+  [2345,ts.DiagnosticCategory.Error], [2554,ts.DiagnosticCategory.Warning],
+ ]);
+ s.dispose();
+});
+test('Siebel API calls warn through typed with and @this before editor lookups', () => {
+ const {s}=fixture([
+  'function Query(bc: BusComp) { with (bc) { ExecuteQuery(ForwardOnly); } }',
+  'function Save(bc: BusComp) { bc.WriteRecord(); }',
+  '// @this: BusComp',
+  '// @Optional: label',
+  'function SaveCurrent(label: chars) { this.WriteRecord(); }',
+  'function Handled(bc: BusComp) { try { bc.WriteRecord(); } catch (e) {} }',
+  '// @ThrowsError',
+  'function Forward(bc: BusComp) { bc.WriteRecord(); }',
+  'function Declarations(bc: BusComp) { var other: BusComp = bc; }',
+  'function SameName() { WriteRecord(); }',
+  'function WriteRecord() {}',
+ ].join('\n'));
+ const diagnosticLines=s.diagnostics().filter(d=>d.code===95002)
+  .map(d=>d.file.getLineAndCharacterOfPosition(d.start).line);
+ assert.deepEqual(diagnosticLines,[0,1,4]);
+ s.dispose();
+});
+test('this calls follow sibling function bodies and update when those bodies change', () => {
+ const helperUri='file:///workspace/Helpers.escript';
+ const source=[
+  'function Caller() { this.Middle(); }',
+  'function Caught() { try { this.Middle(); } catch (e) {} }',
+  'function Safe() { this.SafeHelper(); }',
+  'function AlsoSafe() { this.HandledHelper(); }',
+ ].join('\n');
+ const helper=[
+  'function Middle() { this.Inner(); }',
+  'function Inner() { throw "failure"; }',
+  'function SafeHelper() { var value = 1; }',
+  'function HandledHelper() { try { this.Inner(); } catch (e) {} }',
+ ].join('\n');
+ const s=new ScriptService('file:///workspace/Main.escript',source,{thisType:'Service'},[{uri:helperUri,text:helper}]);
+ const warningTargets=()=>s.diagnostics().filter(d=>d.code===95002).map(d=>source.slice(d.start,d.start+d.length));
+ assert.deepEqual(warningTargets(),['this.Middle']);
+ s.updateFile(helperUri,helper.replace('throw "failure";','return;'));
+ assert.deepEqual(warningTargets(),[]);
+ s.dispose();
+});
+test('every unhandled call warns and exceptions propagate across scripts', () => {
+ const {s}=fixture([
+  'function Plain() { var x = 1; }',
+  'function Handled() { try { Fails(); } catch (e) {} }',
+  'function SafeCaller() { Plain(); Handled(); }',
+  'function Unhandled() { Fails(); Remote(); Fails(); }',
+  '// @ThrowsError',
+  'function Forward() { Fails(); }',
+  'function Caller() { Forward(); }',
+  'function FinallyOnly() { try { Fails(); } finally {} }',
+  'function InCatch() { try { Fails(); } catch (e) { Fails(); } }',
+  'function InFinally() { try { Fails(); } catch (e) {} finally { Fails(); } }',
+  'function Ambient() { Remote(); }',
+  'function Builtin() { TheApplication().RaiseErrorText("failure"); }',
+ ].join('\n'), [
+  {uri:'file:///workspace/Helpers.escript',text:'function Fails() { throw "failure"; }'},
+  {uri:'file:///workspace/Helpers.d.escript',text:'// @ThrowsError\ndeclare function Remote(): float;'},
+ ]);
+ const diagnostics=s.diagnostics().filter(d=>d.code===95002);
+ assert(diagnostics.every(d=>d.category===ts.DiagnosticCategory.Warning));
+ assert.deepEqual(diagnostics.map(d=>d.file.getLineAndCharacterOfPosition(d.start).line),[3,3,3,6,7,8,9,10,11]);
+ assert.deepEqual(diagnostics.slice(0,3).map(d=>s.text.slice(d.start,d.start+d.length)),['Fails','Remote','Fails']);
  s.dispose();
 });
 test('formatting returns edits and navigation exposes event functions', () => {

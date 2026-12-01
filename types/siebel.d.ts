@@ -78,6 +78,7 @@ interface Application {
    * Creates a new instance of a business object.
    * @param busObjName String variable or literal that contains the name of the business object.
    */
+  // @ThrowsError
   GetBusObject(busObjName: (chars | String)): BusObject;
   /**
    * GetProfileAttr returns the value of an attribute in a user profile.
@@ -88,6 +89,7 @@ interface Application {
    * Locates a business service. If this business service is not already running, then Siebel CRM starts it.
    * @param svcName The name of the business service to start.
    */
+  // @ThrowsError
   GetService(svcName: (chars | String)): Service;
   /**
    * Returns the shared global variables.
@@ -99,12 +101,14 @@ interface Application {
    * @param viewName The name of the view that the Siebel application must display.
    * @param busObj [Optional] The business object that Siebel CRM uses to display the view. You cannot specify the current active business object. If you do not provide this argument, or if you specify Nothing in this argument, then Siebel CRM activates a new business object in the normal way.
    */
+  // @ThrowsError
   GotoView(viewName: (chars | String), busObj?: BusObject): void;
   /**
    * Calls a method.
    * @param methodName The name of the method.
    * @param args One or more strings that contain arguments for the methodName argument.
    */
+  // @ThrowsError
   InvokeMethod(
     methodName: (chars | String),
     ...args: (chars | String)[]
@@ -141,11 +145,13 @@ interface Application {
    * @param key Name of the Message object whose text contains the value that Siebel CRM must format. You can define this value in Siebel Tools.
    * @param subVals If the error message contains a substitution argument, such as %1, then Siebel CRM uses these optional arguments to format the error message.
    */
+  // @ThrowsError
   RaiseError(key: (chars | String), ...subVals: (chars | String)[]): void;
   /**
    * Sends a scripting error message to the browser.
    * @param message The error text message.
    */
+  // @ThrowsError
   RaiseErrorText(message: (chars | String)): void;
   /**
    * Sets the active position to a position ID.
@@ -192,6 +198,7 @@ interface BusObject {
    * Returns a instance of the named business component.
    * @param busCompName String that contains the name of a business component.
    */
+  // @ThrowsError
   GetBusComp(busCompName: (chars | String)): BusComp;
   /**
    * Returns the name of a business object.
@@ -204,6 +211,7 @@ interface BusComp {
    * Activates a field.
    * @param fieldName String variable or literal that contains the name of the field.
    */
+  // @ThrowsError
   ActivateField(fieldName: (chars | String)): void;
   /**
    * Activates multiple fields.
@@ -216,6 +224,7 @@ interface BusComp {
    * - **NewBefore**
    * - **NewAfter**
    */
+  // @ThrowsError
   Associate(whereIndicator: 0 | 1): void;
   /**
    * Returns the business object that the business component references.
@@ -236,6 +245,7 @@ interface BusComp {
   /**
    * Removes the current record from a business component.
    */
+  // @ThrowsError
   DeleteRecord(): void;
   /**
    * Executes the query and fetches a set of business component records.
@@ -243,6 +253,7 @@ interface BusComp {
    * - **ForwardBackward**. Siebel CRM processes records from first to last or from last to first. If you do not provide a value for the cursorMode argument, then Siebel CRM uses ForwardBackward.
    * - **ForwardOnly**. Siebel CRM processes records only from the first record to the last record. Siebel CRM does return to a prior record.
    */
+  // @ThrowsError
   ExecuteQuery(cursorMode?: 257 | 256): void;
   /**
    * Executes the query and fetches a set of business component records. Allows you to control the number of records Siebel CRM fetches.
@@ -253,10 +264,12 @@ interface BusComp {
    * - **TRUE**: Returns every record from a business component. This value might result in lower performance.
    * - **FALSE**: Returns the number of records according to the value in the MaxCursorSize argument. You can define the MaxCursorSize argument in the Siebel application configuration (CFG) file.
    */
+  // @ThrowsError
   ExecuteQuery2(cursorMode: 257 | 256, ignoreMaxCursorSize: "TRUE" | "FALSE"): void;
   /**
    * Moves the record pointer to the first record in a business component, making that record the current record. Returns an boolean indicating if there is at least one record or not.
    */
+  // @ThrowsError
   FirstRecord(): (bool & Boolean);
   /**
    * Makes the first record of the multiple selection in a business component active. Returns an boolean indicating if there is at least one record selected or not.
@@ -265,6 +278,7 @@ interface BusComp {
   /**
    * Returns the name of the association business component.
    */
+  // @ThrowsError
   GetAssocBusComp(): BusComp;
   /**
    * Returns the value of a field from the current record of a business component.
@@ -273,22 +287,26 @@ interface BusComp {
    * - An error message if the field is inactive. To avoid this situation, activate the field before you use the GetFieldValue method.
    * @param fieldName String variable or literal that contains the name of the field.
    */
+  // @ThrowsError
   GetFieldValue(fieldName: (chars | String)): (chars & String);
   /**
    * Returns a field value that is in the same format that the Siebel client uses.
    * @param fieldName String variable or literal that contains the name of the field.
    */
+  // @ThrowsError
   GetFormattedFieldValue(fieldName: (chars | String)): (chars & String);
   /**
    * Returns a value for each field specified in a property set.
    * @param fieldNamesPropSet A property set that identifies a collection of fields.
    * @param fieldValuesPropSet A property set that provides values for the fields specified in the fieldNamesPropSet argument.
    */
+  // @ThrowsError
   GetMultipleFieldValues(fieldNamesPropSet: PropertySet, fieldValuesPropSet: PropertySet): PropertySet;
   /**
    * Returns the multivalue group business component that is associated a business component field.
    * @param fieldName String variable or literal that contains the name of the field.
    */
+  // @ThrowsError
   GetMVGBusComp(fieldName: (chars | String)): BusComp;
   /**
    * Returns the name of a search specification.
@@ -299,6 +317,7 @@ interface BusComp {
    * Returns the name of the pick business component that is associated with a field in the current business component.
    * @param fieldName String variable or literal that contains the name of the field.
    */
+  // @ThrowsError
   GetPicklistBusComp(fieldName: (chars | String)): BusComp;
   /**
    * Returns the current search expression that is defined for a business component.
@@ -328,6 +347,7 @@ interface BusComp {
    * @param inPropSet - A PropertySet with the input arguments.
    * @param outPropSet - A PropertySet with the output arguments.
    */
+  // @ThrowsError
   InvokeMethod(
     methodName: (chars | String),
     inPropSet?: PropertySet,
@@ -338,6 +358,7 @@ interface BusComp {
    * @param methodName - The name of the method.
    * @param args - String arguments for the method.
    */
+  // @ThrowsError
   InvokeMethod(
     methodName: (chars | String),
     ...args: (chars | String)[]
@@ -358,10 +379,12 @@ interface BusComp {
    * - NewBeforeCopy
    * - NewAfterCopy
    */
+  // @ThrowsError
   NewRecord(cursorMode: 0 | 1 | 2 | 3): void;
   /**
    * Moves the record pointer to the next record in a business component, making that record the current record. Returns an boolean indicating if the pointer has a record or not.
    */
+  // @ThrowsError
   NextRecord(): (bool & Boolean);
   /**
    * Makes the next record of the current multiple selection the active record. Returns an boolean indicating if the pointer has a record or not.
@@ -374,6 +397,7 @@ interface BusComp {
   /**
    * Places the currently chosen record in a pick business component into the appropriate fields of the parent business component.
    */
+  // @ThrowsError
   Pick(): void;
   /**
    * Moves the record pointer to the previous record in a business component, making that record the current record.
@@ -391,17 +415,20 @@ interface BusComp {
    * Sets a new value in a field for the current record of a business component.
    * @param expr Sets a new value in a field for the current record of a business component.
    */
+  // @ThrowsError
   SetFieldValue(fieldName: (chars | String), fieldValue: (chars | String) | (float | Number)): void;
   /**
    * Sets a new value in a field in the current record of a business component. It accepts the field value in the current local format.
    * @param fieldName String that contains the name of the field.
    * @param fieldValue String that contains the value to set.
    */
+  // @ThrowsError
   SetFormattedFieldValue(fieldName: (chars | String), fieldValue: (chars | String) | (float | Number)): void;
   /**
    * Sets new values in the fields of the current record of a business component.
    * @param fields Property set that identifies a collection of properties. This argument identifies the fields to set and the value to set for each field.
    */
+  // @ThrowsError
   SetMultipleFieldValues(fields: PropertySet): void;
   /**
    * Sets a named search specification on a business component.
@@ -413,12 +440,14 @@ interface BusComp {
    * Sets a search expression for a business component.
    * @param searchExpr String that identifies the search specification.
    */
+  // @ThrowsError
   SetSearchExpr(searchExpr: (chars | String)): void;
   /**
    * Sets the search specification for a business component.
    * @param fieldName String that identifies the name of the field where Siebel CRM sets the search specification.
    * @param fieldValue String that contains the search specification.
    */
+  // @ThrowsError
   SetSearchSpec(fieldName: (chars | String), fieldValue: (chars | String)): void;
   /**
    * Sets the sort specification for a business component.
@@ -443,6 +472,7 @@ interface BusComp {
   /**
    * Saves to the Siebel database any modifications made to the current record.
    */
+  // @ThrowsError
   WriteRecord(): void;
 }
 
@@ -467,6 +497,7 @@ interface Service {
    * @param inPropSet - A PropertySet with the input arguments.
    * @param outPropSet - A PropertySet with the output arguments.
    */
+  // @ThrowsError
   InvokeMethod(
     methodName: (chars | String),
     inPropSet?: PropertySet,
@@ -477,6 +508,7 @@ interface Service {
    * @param methodName - The name of the method.
    * @param args - String arguments for the method.
    */
+  // @ThrowsError
   InvokeMethod(
     methodName: (chars | String),
     ...args: (chars | String)[]
@@ -605,6 +637,7 @@ interface WebApplet {
    * @param inPropSet - A PropertySet with the input arguments.
    * @param outPropSet - A PropertySet with the output arguments.
    */
+  // @ThrowsError
   InvokeMethod(
     methodName: (chars | String),
     inPropSet: PropertySet,

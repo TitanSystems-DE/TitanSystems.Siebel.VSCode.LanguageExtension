@@ -64231,6 +64231,8 @@ function createTypeChecker(host) {
       const parameters = [];
       let flags = 0 /* None */;
       let minArgumentCount = 0;
+      const siebelOptionalParameters = compilerOptions.siebelEScript && compilerOptions.siebelOptionalParameters?.(declaration);
+      let siebelOptionalCount = 0;
       let thisParameter;
       let thisTag = isInJSFile(declaration) ? getJSDocThisTag(declaration) : void 0;
       let hasThisParameter2 = false;
@@ -64272,8 +64274,12 @@ function createTypeChecker(host) {
         const isOptionalParameter2 = hasEffectiveQuestionToken(param) || isParameter(param) && param.initializer || isRestParameter(param) || iife && parameters.length > iife.arguments.length && !type;
         if (!isOptionalParameter2) {
           minArgumentCount = parameters.length;
+          if (isIdentifier(param.name) && paramSymbol !== thisParameter && siebelOptionalParameters?.has(param.name.text)) {
+            siebelOptionalCount++;
+          }
         }
       }
+      minArgumentCount -= siebelOptionalCount;
       if ((declaration.kind === 178 /* GetAccessor */ || declaration.kind === 179 /* SetAccessor */) && hasBindableName(declaration) && (!hasThisParameter2 || !thisParameter)) {
         const otherKind = declaration.kind === 178 /* GetAccessor */ ? 179 /* SetAccessor */ : 178 /* GetAccessor */;
         const other = getDeclarationOfKind(getSymbolOfDeclaration(declaration), otherKind);

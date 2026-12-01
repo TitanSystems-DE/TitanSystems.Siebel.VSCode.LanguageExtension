@@ -3,6 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const ts = require('../vendor/typescript.js');
+const {
+    optionalParameters, optionalHintDiagnostics, unhandledCallDiagnostics, hintCompletions, hintHover,
+} = require('./function-diagnostics');
 const normalizePath = file => file.replace(/\\/g, '/');
 const isEScriptDeclaration = uri => /\.d\.escript(?:[?#]|$)/i.test(uri);
 function scriptIdentity(uri) {
@@ -107,7 +110,7 @@ function isAllowedDynamicObjectProperty(diagnostic, sourceFile, checker) {
 }
 
 function escriptDiagnostic(diagnostic) {
-    return diagnostic.code === 7006
+    return [7006, 2554, 2555, 2575].includes(diagnostic.code)
         ? { ...diagnostic, category: ts.DiagnosticCategory.Warning }
         : diagnostic;
 }
@@ -147,6 +150,7 @@ class ScriptService {
         this.version = 1;
         this.options = {
             siebelEScript: true, noLib: true, types: [], noEmit: true,
+            siebelOptionalParameters: optionalParameters,
             strict: options.strict !== false, useUnknownInCatchVariables: false,
             target: ts.ScriptTarget.ES5, module: ts.ModuleKind.None,
             moduleDetection: ts.ModuleDetectionKind.Legacy,
@@ -200,7 +204,9 @@ class ScriptService {
                     !isAllowedNullAssignment(diagnostic)
                     && !isAllowedDynamicObjectProperty(diagnostic, sourceFile, checker)
                     && !(hasThisDirective && diagnostic.code === 2683)),
-                ...(sourceFile && !isEScriptDeclaration(this.uri) ? compatibilityDiagnostics(sourceFile) : [])]
+                ...(sourceFile ? optionalHintDiagnostics(sourceFile) : []),
+                ...(sourceFile && !isEScriptDeclaration(this.uri)
+                    ? [...compatibilityDiagnostics(sourceFile), ...unhandledCallDiagnostics(program, sourceFile, defaultThisType)] : [])]
                 .map(escriptDiagnostic);
         } finally {
             this.options.siebelThisComments = true;
@@ -208,6 +214,9 @@ class ScriptService {
         }
     }
     completions(position, options = {}) {
+        const source = this.languageService.getProgram()?.getSourceFile(this.file);
+        const hints = hintCompletions(source, position);
+        if (hints) return hints;
         const repository = this.repositoryCompletions(position);
         if (repository) return repository;
         const result = this.languageService.getCompletionsAtPosition(this.file, position, {
@@ -294,6 +303,10 @@ class ScriptService {
         return this.languageService.getCompletionEntryDetails(this.file, position, entry.name, {}, entry.source, {}, entry.data);
     }
     quickInfo(position) { return this.languageService.getQuickInfoAtPosition(this.file, position); }
+    hintHover(position) {
+        const program = this.languageService.getProgram();
+        return program && hintHover(program.getSourceFile(this.file), program.getTypeChecker(), position);
+    }
     definitions(position) { return this.languageService.getDefinitionAtPosition(this.file, position) || []; }
     references(position) { return this.languageService.getReferencesAtPosition(this.file, position) || []; }
     referenceParameterSpans() {
