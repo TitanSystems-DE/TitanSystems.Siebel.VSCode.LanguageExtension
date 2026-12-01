@@ -1,5 +1,15 @@
 # Unreleased
 
+# 1.0.2 - 2026-12-01
+
+- Report argument count mismatches as warnings and support `// @Optional: ParameterName` in function headers.
+- Warn when a function makes a call that can throw outside a `try` block with a `catch` clause. Use `// @ThrowsError` on functions that intentionally propagate exceptions.
+- Complete both function header hints and optional parameter names in IntelliSense, and show the hints in hover information.
+- Detect unhandled exceptions from Siebel object lookups, queries, and record operations, including calls through typed `with` scopes and `@this`.
+- Follow calls such as `this.Helper()` into custom function bodies in the same directory and propagate uncaught exceptions through their callers.
+- Report each call that can throw outside a `try` block with a `catch` clause.
+- Report an error when `@Optional` names a parameter that is missing from the function signature.
+
 # 1.0.1 - 2026-11-19
 
 - Add an Endoit compatibility mode that infers `this` as `Service`, `BusComp`, `WebApplet`, or `Application` from Siebel Script And Web Template Editor workspace folders.

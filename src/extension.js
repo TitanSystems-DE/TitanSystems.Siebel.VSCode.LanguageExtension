@@ -213,12 +213,14 @@ function activate(context) {
                 if (!data) return [];
                 return data.entries.map(entry => {
                     const item = new vscode.CompletionItem(entry.name, completionKind(entry.kind));
+                    item.detail = entry.detail;
                     item.sortText = entry.sortText;
                     item.filterText = entry.filterText || entry.name;
                     item.insertText = entry.isSnippet ? new vscode.SnippetString(entry.insertText || entry.name) : entry.insertText || entry.name;
+                    if (entry.suggestAfterInsert) item.command = { command: 'editor.action.triggerSuggest', title: 'Suggest parameter names' };
                     const span = entry.replacementSpan || data.optionalReplacementSpan;
                     if (span) item.range = range(document, span);
-                    item._escript = { uri: document.uri.toString(), offset, entry, version: document.version, generation };
+                    if (!entry.detail) item._escript = { uri: document.uri.toString(), offset, entry, version: document.version, generation };
                     return item;
                 });
             }, []);
@@ -238,18 +240,22 @@ function activate(context) {
                 return item;
             }, item);
         },
-    }, '.', '"', "'"));
+    }, '.', '"', "'", '@', ':'));
     context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
         provideHover: (document, position, token) => safe(async () => {
             if (token.isCancellationRequested) return undefined;
             const service = await model(document);
             const offset = document.offsetAt(position);
             const info = service && service.quickInfo(offset);
-            if (!info) return undefined;
+            const hints = service?.hintHover(offset);
+            if (!info) return hints?.span
+                ? new vscode.Hover(hints.messages.map(message => new vscode.MarkdownString(message)), range(document, hints.span))
+                : undefined;
             const signature = new vscode.MarkdownString().appendCodeblock(ts.displayPartsToString(info.displayParts), 'typescript');
             const contents = [];
             if (service.isReferenceParameterAt(offset)) contents.push(new vscode.MarkdownString('`PassedByReference`'));
             if (service.isWorkspaceExtensionAt(offset)) contents.push(new vscode.MarkdownString('`Extension`'));
+            for (const message of hints?.messages ?? []) contents.push(new vscode.MarkdownString(message));
             contents.push(signature);
             contents.push(documentation(info.documentation, info.tags));
             return new vscode.Hover(contents, range(document, info.textSpan));

@@ -2,7 +2,7 @@
 
 Language support for **Siebel eScript** in Visual Studio Code. The extension adds Siebel-aware IntelliSense, diagnostics, navigation, formatting, and support for scripts split across multiple files.
 
-Version 1.0.1 provides stable Siebel eScript language support and adds automatic `this` type inference for workspaces managed by the Endoit Siebel Script And Web Template Editor.
+Version 1.0.2 adds optional parameter declarations and warnings for calls that can throw without local error handling.
 
 ## Features
 
@@ -61,6 +61,25 @@ function Service_PreInvokeMethod(
 ```
 
 Inside `with (bc)`, suggestions are based on `BusComp`. Hover, parameter information, and diagnostics use the same type information.
+
+### Function diagnostics
+
+Argument count mismatches appear as warnings. Add one `// @Optional: ParameterName` line per optional parameter directly above the function. The name must match a parameter in that function's signature. Unknown names produce an error. Calls can supply anywhere from the required parameter count to the full parameter count. Pass arguments in the usual positional order.
+
+Type `@` in a line comment directly above a function to complete `@Optional` or `@ThrowsError`. After `@Optional:`, IntelliSense suggests parameter names from that function. Hover over the hint, the function name, or a call to see the declared hints.
+
+```javascript
+// @Optional: Context
+function Report(Message: chars, Context: chars) {
+    // ...
+}
+
+Report("Done");
+```
+
+The extension reports a warning at each potentially throwing call outside a `try` block with a `catch` clause. It follows calls to functions with an uncaught `throw`, functions marked `@ThrowsError`, and known Siebel APIs such as `RaiseErrorText`, `InvokeMethod`, `GetService`, `ExecuteQuery`, and `WriteRecord`. Add `// @ThrowsError` directly above a function that intentionally lets exceptions propagate. Its callers still need to handle or acknowledge the exception. You can also mark external functions in `.d.escript` declarations.
+
+The analysis follows custom functions through their definitions in the same directory, including calls such as `this.Helper()`. An exception that stays caught inside the helper does not cause a warning in the caller.
 
 ### Supported types
 
